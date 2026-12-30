@@ -16,10 +16,14 @@
 
 package org.apache.tomcat;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Set;
 
+import org.apache.tomcat.starter.IBundlesProvider;
 import org.apache.tomcat.starter.IServicesProvider;
 import org.apache.tomcat.starter.ITomcatStartedListener;
 import org.apache.tomcat.starter.ServletInstance;
@@ -28,6 +32,7 @@ import org.eclipse.core.runtime.IExtension;
 import org.eclipse.core.runtime.IExtensionPoint;
 import org.eclipse.core.runtime.IExtensionRegistry;
 import org.eclipse.core.runtime.Platform;
+import org.osgi.framework.Bundle;
 import org.osgi.framework.BundleActivator;
 import org.osgi.framework.BundleContext;
 
@@ -41,6 +46,7 @@ public class Activator implements BundleActivator
 
 	private final Set<IServicesProvider> serviceProviders = new HashSet<IServicesProvider>();
 	private final Set<ITomcatStartedListener> startedListeners = new HashSet<ITomcatStartedListener>();
+	private final List<IBundlesProvider> bundlesProviders = new ArrayList<IBundlesProvider>();
 	private BundleContext context;
 
 	public static Activator getActivator()
@@ -100,6 +106,55 @@ public class Activator implements BundleActivator
 				}
 			}
 		}
+
+		ep = reg.getExtensionPoint(IBundlesProvider.EXTENSION_ID);
+		extensions = ep != null ? ep.getExtensions() : null;
+		if (extensions != null && extensions.length > 0)
+		{
+			for (IExtension extension : extensions)
+			{
+				try
+				{
+					IBundlesProvider provider = (IBundlesProvider)extension.getConfigurationElements()[0].createExecutableExtension("class");
+					bundlesProviders.add(provider);
+				}
+				catch (Exception e)
+				{
+					System.err.println("Tomcat: failed to load bundles provider from " + extension.getContributor().getName() + ": " + e.getMessage());
+				}
+			}
+		}
+	}
+
+	/**
+	 * The bundles whose META-INF/web-fragment.xml must be read for the given context, in absolute-ordering order.
+	 * The results of the providers are concatenated in extension registry order; a bundle that is returned more than once is kept at its first position.
+	 *
+	 * @param ctx the context path that is being configured ("" for ROOT)
+	 * @return the bundles, never null
+	 */
+	public List<Bundle> getAbsoluteOrderingBundles(String ctx)
+	{
+		Set<Bundle> bundles = new LinkedHashSet<Bundle>();
+		for (IBundlesProvider bundlesProvider : bundlesProviders)
+		{
+			try
+			{
+				List<Bundle> providerBundles = bundlesProvider.getAbsoluteOrderingBundles(ctx);
+				if (providerBundles != null)
+				{
+					for (Bundle bundle : providerBundles)
+					{
+						if (bundle != null) bundles.add(bundle);
+					}
+				}
+			}
+			catch (Exception e)
+			{
+				System.err.println("Tomcat: failed to get absolute ordering bundles from " + bundlesProvider.getClass().getName() + ": " + e.getMessage());
+			}
+		}
+		return new ArrayList<Bundle>(bundles);
 	}
 
 	public Set<Class< ? >> getAnnotatedClasses(String ctx)

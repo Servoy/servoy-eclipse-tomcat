@@ -3,4 +3,5 @@
 <plugin>
    <extension-point id="serviceprovider" name="Servlet Filter Websocket provider" schema="schema/serviceprovider.exsd"/>
    <extension-point id="tomcatstartedlistener" name="Tomcat started listener" schema="schema/tomcatstartedlistener.exsd"/>
+   <extension-point id="bundlesprovider" name="Web fragment bundles provider" schema="schema/bundlesprovider.exsd"/>
 </plugin>
