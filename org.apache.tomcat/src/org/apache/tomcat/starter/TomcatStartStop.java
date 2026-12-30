@@ -483,7 +483,7 @@ public class TomcatStartStop
 			{
 				try
 				{
-					sc.addServletMappingDecoded(mapping.getKey(), mapping.getValue());
+					sc.addServletMapping(mapping.getKey(), mapping.getValue(), false);
 				}
 				catch (Exception e)
 				{
